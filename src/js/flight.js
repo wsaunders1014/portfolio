@@ -2,7 +2,7 @@ import { beginMenuFlight, endMenuFlight, menuFlightActive, menuFlightDirection, 
 import { enableScrollEngines } from './mobile-scroll.js';
 import { createFlightPath, sampleFlightPath } from './flight-path.js';
 import { enableDesktopWheel } from './desktop-wheel.js';
-import { chaseWheelTarget, followCenteredShip } from './wheel-chase.js';
+import { chaseWheelTarget, followCenteredShip, targetBehind, wheelTurnSide, stepWheelTurn } from './wheel-chase.js';
 import { updateSectionHash, restoreSectionFromHash, selectSectionDestination, cancelSectionNavigation } from './section-navigation.js';
 import { heldRestPoint } from './held-flight.js';
 
@@ -121,6 +121,7 @@ let heldRest = null;
 let autopilot = false;
 let coasting = false;
 let wheelCatchup = false;
+let wheelTurn = 0;
 const wheelVelocity = { x: 0, y: 0 };
 let pressTime = 0;
 let pressX = 0;
@@ -161,6 +162,7 @@ function renderShip() {
 
 function stopFlight() {
   wheelCatchup = false;
+  wheelTurn = 0;
   wheelVelocity.x = wheelVelocity.y = 0;
   clearControlPress();
   endMenuFlight();
@@ -198,6 +200,7 @@ function followShip(previousX) {
 function leaveWheelCatchup() {
   if (!wheelCatchup) return;
   wheelCatchup = false;
+  wheelTurn = 0;
   cancelAnimationFrame(flightFrame);
   flightFrame = 0;
   lastTime = 0;
@@ -217,6 +220,31 @@ function fly(time) {
   lastTime = time;
   if (wheelCatchup) {
     const target = { x: route.scrollLeft + innerWidth / 2, y: route.clientHeight / 2 };
+    // Reversing direction: carry momentum through a graceful arc, as click
+    // flight does, then hand the forward speed to the catch-up spring.
+    if (!wheelTurn && targetBehind(position, heading, target)) {
+      wheelTurn = wheelTurnSide(position, heading, target, route.clientHeight / 2);
+      speed = Math.max(0, wheelVelocity.x * Math.cos(heading) + wheelVelocity.y * Math.sin(heading));
+    }
+    if (wheelTurn) {
+      const next = stepWheelTurn({ x: position.x, y: position.y, heading, speed }, target, wheelTurn, dt);
+      speed = next.speed;
+      if (next.done) {
+        wheelTurn = 0;
+        wheelVelocity.x = Math.cos(heading) * speed;
+        wheelVelocity.y = Math.sin(heading) * speed;
+      } else {
+        const limit = bounds();
+        heading = next.heading;
+        position.x = Math.max(70, Math.min(route.scrollWidth - 70, next.x));
+        position.y = Math.max(limit.top, Math.min(limit.bottom, next.y));
+        document.documentElement.style.setProperty('--flight-thrust', .7);
+        document.body.classList.add('engines-on');
+        renderShip();
+        flightFrame = requestAnimationFrame(fly);
+        return;
+      }
+    }
     const before = Math.hypot(wheelVelocity.x, wheelVelocity.y);
     for (const axis of ['x', 'y']) {
       const next = chaseWheelTarget(position[axis], wheelVelocity[axis], target[axis], dt);
@@ -224,9 +252,10 @@ function fly(time) {
       wheelVelocity[axis] = next.velocity;
     }
     speed = Math.hypot(wheelVelocity.x, wheelVelocity.y);
-    if (speed > 2) {
-      const angle = Math.atan2(wheelVelocity.y, wheelVelocity.x);
-      const turn = Math.atan2(Math.sin(angle - heading), Math.cos(angle - heading));
+    const angle = Math.atan2(wheelVelocity.y, wheelVelocity.x);
+    const turn = Math.atan2(Math.sin(angle - heading), Math.cos(angle - heading));
+    // Small backward nudges drift without flipping the ship around.
+    if (speed > 2 && Math.abs(turn) < 2) {
       heading += Math.max(-4 * dt, Math.min(4 * dt, turn));
     }
     const gap = Math.hypot(target.x - position.x, target.y - position.y);
@@ -341,6 +370,8 @@ function finishPress(event) {
   const click = performance.now() - pressTime < 250 && Math.hypot(event.clientX - pressX, event.clientY - pressY) < 8;
   const rested = heldRest !== null;
   releaseSteering();
+  // Content sits above the ship, so a click on the ship arrives here.
+  if (click && pointInShip(event)) { stopFlight(); ship.click(); return; }
   if (rested) { stopFlight(); return; }
   if (click) {
     autopilot = true;
@@ -487,9 +518,18 @@ ship.addEventListener('click', () => {
     transmissionTimer = setTimeout(closeTransmission, 2000);
   }
 });
-function dismissTransmissionOutsideShip(event) {
-  if (!ship.contains(event.target)) closeTransmission();
+function pointInShip(event) {
+  const rect = ship.getBoundingClientRect();
+  return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
 }
+function dismissTransmissionOutsideShip(event) {
+  if (!ship.contains(event.target) && !pointInShip(event)) closeTransmission();
+}
+// On mobile, page content covers the docked ship; a tap on it still opens the transmission.
+document.addEventListener('click', event => {
+  if (!mobile.matches || event.target.closest('a, button, input, textarea, select, summary, label, [contenteditable]') || !pointInShip(event)) return;
+  ship.click();
+});
 document.addEventListener('pointerdown', dismissTransmissionOutsideShip, true);
 document.addEventListener('click', dismissTransmissionOutsideShip, true);
 document.addEventListener('keydown', event => {

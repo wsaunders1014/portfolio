@@ -48,3 +48,52 @@ test('mouse handoff keeps camera still until the ship crosses center, then follo
   assert.equal(followCenteredShip(0, 200, 250, 1000, 3000), 0);
   assert.equal(followCenteredShip(2900, 4000, 3900, 1000, 3000), 3000);
 });
+
+test('wheel reversal is detected only when the target is well behind the nose', async () => {
+  const { targetBehind } = await modulePromise;
+  assert.equal(targetBehind({ x: 500, y: 300 }, 0, { x: 300, y: 300 }), true);
+  assert.equal(targetBehind({ x: 500, y: 300 }, 0, { x: 700, y: 300 }), false);
+  assert.equal(targetBehind({ x: 500, y: 300 }, 0, { x: 480, y: 300 }), false);
+  assert.equal(targetBehind({ x: 500, y: 300 }, Math.PI, { x: 700, y: 300 }), true);
+});
+
+test('a target straight behind turns toward the vertical middle', async () => {
+  const { wheelTurnSide } = await modulePromise;
+  // Nose right, below middle: turn up (counter-clockwise on screen).
+  assert.equal(wheelTurnSide({ x: 500, y: 400 }, 0, { x: 200, y: 400 }, 300), -1);
+  assert.equal(wheelTurnSide({ x: 500, y: 200 }, 0, { x: 200, y: 200 }, 300), 1);
+  // Nose left, below middle: clockwise rotation lifts the nose.
+  assert.equal(wheelTurnSide({ x: 500, y: 400 }, Math.PI, { x: 800, y: 400 }, 300), 1);
+  // A clearly offset target picks its own side.
+  assert.equal(wheelTurnSide({ x: 500, y: 200 }, 0, { x: 300, y: 600 }, 300), 1);
+});
+
+test('reversal turn keeps momentum on a smooth arc and ends facing the target', async () => {
+  const { stepWheelTurn } = await modulePromise;
+  const target = { x: 200, y: 300 };
+  let ship = { x: 500, y: 300, heading: 0, speed: 600 };
+  let maxStep = 0;
+  let maxX = ship.x;
+  let frames = 0;
+  for (; frames < 300; frames++) {
+    const next = stepWheelTurn(ship, target, -1, 1 / 60);
+    if (next.done) break;
+    maxStep = Math.max(maxStep, Math.abs(next.heading - ship.heading));
+    maxX = Math.max(maxX, next.x);
+    ship = next;
+  }
+  assert.ok(frames > 20 && frames < 120, `turn took ${frames} frames`);
+  // Carries forward through the turn instead of pivoting in place.
+  assert.ok(maxX > 540);
+  assert.ok(maxStep < .1);
+  assert.ok(ship.speed > 300);
+  const bearing = Math.atan2(target.y - ship.y, target.x - ship.x);
+  assert.ok(Math.abs(Math.atan2(Math.sin(bearing - ship.heading), Math.cos(bearing - ship.heading))) < .1);
+});
+
+test('reversal turn ends when the target swaps to the other side', async () => {
+  const { stepWheelTurn } = await modulePromise;
+  // Turning clockwise, but the target is now just counter-clockwise of the nose.
+  const next = stepWheelTurn({ x: 500, y: 300, heading: 0, speed: 300 }, { x: 700, y: 200 }, 1, 1 / 60);
+  assert.equal(next.done, true);
+});

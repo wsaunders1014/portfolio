@@ -19,7 +19,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, main:focus-visible
 nav { display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; }
 nav a { text-decoration: none; color: var(--muted); }
 nav a[aria-current] { color: var(--accent); }
-.route { display: flex; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x proximity; height: calc(100svh - 155px); scrollbar-width: thin; scrollbar-color: #335165 transparent; }
+/* Page content sits above the stars, ship, lasers and waypoint (z 1-3), below the fixed controls (z 5+). */
+.route { position: relative; z-index: 4; display: flex; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x proximity; height: calc(100svh - 155px); scrollbar-width: thin; scrollbar-color: #335165 transparent; }
 .station { flex: 0 0 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5vw; align-items: center; padding: 24px 9vw 72px; scroll-snap-align: start; }
 .station-card { min-height: 0; max-width: 680px; max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding: 8px; }
 .eyebrow { margin: 0 0 20px; font: 11px/1.5 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .2em; color: var(--accent); }
@@ -48,6 +49,8 @@ details p { margin: 14px 0 0; }
 .beacon span { font: 11px ui-monospace, monospace; color: var(--accent); }
 .orbit { border-radius: 25%; transform: rotate(30deg); width: min(20vw, 270px); }
 .ship-companion { position: fixed; top: var(--ship-y, 50%); left: var(--ship-x, 50%); transform: translate(-50%, -50%); z-index: 3; }
+/* An open transmission is read above the content it would otherwise sit behind. */
+.ship-companion:has(#transmission:not([hidden])) { z-index: 6; }
 .ship { position: relative; border: 0; padding: 0; background: transparent; transform: rotate(var(--ship-angle, 0rad)); }
 .ship:not([data-ready]) { visibility: hidden; }
 .ship:focus { outline: none; }
@@ -163,7 +166,7 @@ button:disabled { opacity: .3; cursor: default; }
   html { height: 100%; overflow: hidden; }
   body { height: 100svh; overflow: hidden; }
   .flight-header { position: fixed; inset: 0 0 auto; z-index: 5; }
-  .route { position: fixed; inset: 0; z-index: 0; align-items: stretch; height: 100svh; min-height: 0; overflow-y: hidden; column-gap: 100vw; }
+  .route { position: fixed; inset: 0; z-index: 4; align-items: stretch; height: 100svh; min-height: 0; overflow-y: hidden; column-gap: 100vw; }
   .station { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: safe center; padding-block: 0; overflow: hidden; scrollbar-color: #335165 transparent; }
   .station.case-study { align-items: start; }
   .station-card, .case-visuals, .contact-crew { min-width: 0; min-height: 0; max-height: 100%; padding-top: calc(var(--flight-header-height, 56px) + 40px); padding-bottom: calc(var(--flight-footer-height, 60px) + 24px); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-gutter: stable; scroll-padding-top: calc(var(--flight-header-height, 56px) + 40px); scroll-padding-bottom: calc(var(--flight-footer-height, 60px) + 24px); }
