@@ -120,6 +120,8 @@ let destination = null;
 let steeringPointer = null;
 let heldRest = null;
 let autopilot = false;
+// The station a menu or swipe trip is heading for.
+let stationFlight = null;
 let coasting = false;
 let wheelCatchup = false;
 let wheelTurn = 0;
@@ -162,6 +164,7 @@ function renderShip() {
 }
 
 function stopFlight() {
+  stationFlight = null;
   wheelCatchup = false;
   wheelTurn = 0;
   wheelVelocity.x = wheelVelocity.y = 0;
@@ -501,6 +504,17 @@ const camera = watchDesktopScroll(route, {
   onUserScroll() {
     if (!wheelCatchup) stopFlight();
     beginWheelCatchup();
+  },
+  // A big two-finger swipe is a menu trip to the next station. Another swipe
+  // the same way during that trip extends it to the station beyond.
+  onSwipe(direction) {
+    if (reducedMotion.matches || steeringPointer !== null) return false;
+    const current = autopilot && stationFlight ? stations.indexOf(stationFlight) : -1;
+    const index = current >= 0 && Math.sign(stationFlight.offsetLeft - route.scrollLeft) !== -direction
+      ? current + direction : stationInDirection(direction);
+    if (index < 0 || index >= stations.length) return false;
+    flyToStation(stations[index]);
+    return true;
   }
 });
 
@@ -559,6 +573,7 @@ if (!document.body.classList.contains('mobile-flight-experiment')) enableScrollE
 
 // Menu travel uses a faster cruise/acceleration while preserving curved turns.
 function flyToStation(station) {
+  stationFlight = station;
   selectSectionDestination(station.id);
   const x = station.offsetLeft + route.clientWidth / 2;
   const y = route.clientHeight / 2;

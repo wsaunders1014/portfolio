@@ -133,7 +133,9 @@ document.addEventListener('click', event => {
   visit(section, true);
 }, true);
 window.addEventListener('touchstart', event => { if (!event.target.closest('.mobile-flight-dock')) stop(); }, { passive: true });
-window.addEventListener('wheel', stop, { passive: true });
+// Desktop flight owns wheel input; ending the shared menu flight here would
+// drop a desktop swipe trip out of warp as its momentum events arrive.
+window.addEventListener('wheel', () => { if (mobile.matches) stop(); }, { passive: true });
 window.addEventListener('keydown', event => { if (['Escape', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '].includes(event.key)) stop(); });
 window.addEventListener('blur', stop);
 let viewportWidth = innerWidth;

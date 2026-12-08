@@ -10,6 +10,8 @@ let firing = false;
 let frame = 0;
 let last = 0;
 let nextBurst = 0;
+let armTimer = 0;
+let lastWheel = -Infinity;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 function burst() {
@@ -52,8 +54,13 @@ function animate(time) {
   else frame = last = 0;
 }
 function release() { firing = false; }
+function disarm() {
+  clearTimeout(armTimer);
+  armTimer = 0;
+}
 function clear() {
   release();
+  disarm();
   cancelAnimationFrame(frame);
   frame = last = 0;
   for (const shot of shots) shot.node.remove();
@@ -63,12 +70,23 @@ function startFiring(event) {
   if (firing) return;
   if (event.target.closest('a, button:not(.ship), input, textarea, select, summary, [contenteditable], #ship-picker')) return;
   event.preventDefault();
-  if (reduced.matches) return;
+  if (reduced.matches || armTimer || performance.now() - lastWheel < WHEEL_QUIET) return;
   firing = true;
-  burst();
-  nextBurst = performance.now() + 180;
-  if (!frame) frame = requestAnimationFrame(animate);
+  // On a Mac trackpad, fingers landing for a two-finger scroll can register as
+  // a secondary tap. Wait a moment: if scrolling follows, it was not a shot.
+  armTimer = setTimeout(() => {
+    armTimer = 0;
+    burst();
+    nextBurst = performance.now() + 180;
+    if (!frame) frame = requestAnimationFrame(animate);
+  }, ARM_DELAY);
 }
+const ARM_DELAY = 90;
+const WHEEL_QUIET = 300;
+window.addEventListener('wheel', () => {
+  lastWheel = performance.now();
+  if (armTimer) { disarm(); release(); }
+}, { passive: true, capture: true });
 // Preventing pointerdown for steering can suppress compatibility mouse events.
 // A second button press arrives as pointermove with a changed buttons mask.
 document.addEventListener('pointerdown', event => {

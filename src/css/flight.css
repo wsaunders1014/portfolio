@@ -77,6 +77,7 @@ details p { margin: 14px 0 0; }
      and swipe-to-go-back is contained. Flight sets scrollLeft directly, so no smooth behavior. */
   .flight-ready .route { overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; scroll-snap-type: none; scroll-behavior: auto; cursor: crosshair; touch-action: none; }
   .flight-ready .route::-webkit-scrollbar { display: none; }
+  .flight-ready .route.swipe-flight { overflow-x: hidden; }
   .station-card { cursor: crosshair; }
 }
 .flight-waypoint { position: fixed; top: 0; left: 0; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }

@@ -7,6 +7,7 @@ function setup(angle = 0) {
   const handlers = {};
   const nodes = new Set();
   let pending;
+  let timer = null;
   let clock = 100;
   const reduced = { matches: false, addEventListener() {} };
   const ship = { offsetWidth: 100, offsetHeight: 50,
@@ -19,20 +20,26 @@ function setup(angle = 0) {
     innerWidth: 600, innerHeight: 400, matchMedia: () => reduced,
     performance: { now: () => clock }, getComputedStyle: () => ({ transform: 'matrix' }),
     DOMMatrixReadOnly: class { constructor() { this.a = Math.cos(angle); this.b = Math.sin(angle); } },
+    setTimeout(fn) { timer = fn; return 1; }, clearTimeout() { timer = null; },
     requestAnimationFrame(fn) { pending = fn; return 1; }, cancelAnimationFrame() { pending = null; } });
   const geometry = fs.readFileSync('src/js/laser-geometry.js', 'utf8').replace('export ', '');
   const source = fs.readFileSync('src/js/ship-lasers.js', 'utf8').replace(/^import .*\n/, '');
   vm.runInContext(geometry + '\n' + source, context);
   return { nodes, reduced, context,
     event(type, extra = {}) { for (const fn of handlers[type] || []) fn({ button: 2, target: { closest: () => false }, preventDefault() {}, ...extra }); },
+    // Run the short arming delay that tells a shot from a two-finger scroll.
+    arm() { const fn = timer; timer = null; fn?.(); },
+    wait(ms) { clock += ms; },
     tick(ms = 16) { clock += ms; const fn = pending; pending = null; fn?.(clock); },
     running: () => Boolean(pending) };
 }
 
-test('a quick right click fires immediately and every offscreen shot is removed', () => {
+test('a quick right click fires one burst and every offscreen shot is removed', () => {
   const s = setup();
   s.event('mousedown');
   s.event('mouseup');
+  assert.equal(s.nodes.size, 0);
+  s.arm();
   assert.equal(s.nodes.size, 2);
   for (let i = 0; i < 100; i++) s.tick();
   assert.equal(s.nodes.size, 0);
@@ -42,6 +49,7 @@ test('a quick right click fires immediately and every offscreen shot is removed'
 test('holding fires repeatedly; blur removes shots and stops the loop', () => {
   const s = setup();
   s.event('mousedown');
+  s.arm();
   s.tick();
   s.tick(180);
   assert.equal(s.nodes.size, 4);
@@ -55,6 +63,7 @@ test('right fire works during left steering even without compatibility mouse eve
   s.event('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 });
   assert.equal(s.nodes.size, 0);
   s.event('pointermove', { pointerType: 'mouse', button: 2, buttons: 3 });
+  s.arm();
   assert.equal(s.nodes.size, 2);
   // Compatibility events, when present, must not duplicate the first burst.
   s.event('mousedown');
@@ -74,6 +83,7 @@ test('releasing left while right remains held keeps firing', () => {
   s.event('pointerdown', { pointerType: 'mouse', button: 2, buttons: 2 });
   s.event('pointermove', { pointerType: 'mouse', button: 0, buttons: 3 });
   s.event('pointermove', { pointerType: 'mouse', button: 0, buttons: 2 });
+  s.arm();
   s.tick();
   s.tick(180);
   assert.equal(s.nodes.size, 4);
@@ -87,6 +97,7 @@ test('shots follow vertical and diagonal headings and are eventually removed', (
     const s = setup(angle);
     s.event('mousedown');
     s.event('mouseup');
+    s.arm();
     assert.ok([...s.nodes][0].style.transform.includes(`rotate(${Math.atan2(Math.sin(angle), Math.cos(angle))}rad)`));
     for (let i = 0; i < 100; i++) s.tick();
     assert.equal(s.nodes.size, 0);
@@ -99,7 +110,26 @@ test('links, left clicks, and reduced-motion settings do not fire', () => {
   s.event('mousedown', { target: { closest: () => true } });
   s.reduced.matches = true;
   s.event('mousedown');
+  s.arm();
   assert.equal(s.nodes.size, 0);
+});
+
+test('a two-finger tap that turns into a scroll does not fire', () => {
+  const s = setup();
+  s.event('mousedown');
+  s.event('wheel');
+  s.event('mouseup');
+  s.arm();
+  assert.equal(s.nodes.size, 0);
+  // Secondary presses while scrolling are ignored; after a quiet moment they fire.
+  s.event('mousedown');
+  s.arm();
+  assert.equal(s.nodes.size, 0);
+  s.event('mouseup');
+  s.wait(400);
+  s.event('mousedown');
+  s.arm();
+  assert.equal(s.nodes.size, 2);
 });
 
 test('cleanup waits until the entire rotated beam and glow have exited', () => {
