@@ -5,6 +5,7 @@ import { enableDesktopWheel } from './desktop-wheel.js';
 import { chaseWheelTarget, followCenteredShip, targetBehind, wheelTurnSide, stepWheelTurn } from './wheel-chase.js';
 import { updateSectionHash, restoreSectionFromHash, selectSectionDestination, cancelSectionNavigation } from './section-navigation.js';
 import { heldRestPoint } from './held-flight.js';
+import { shipStyle, shipScreen } from './ship-state.js';
 
 const initialSectionHash = location.hash;
 let interactedSinceLoad = false;
@@ -31,6 +32,7 @@ const stations = [...route.querySelectorAll('.station')];
 const links = [...document.querySelectorAll('nav a')];
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
+const progressBar = document.querySelector('.progress');
 const mobile = matchMedia('(max-width: 800px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // Scrollport padding follows the overlaid controls, including a wrapped nav.
@@ -72,8 +74,7 @@ function update() {
   const progress = mobile.matches
     ? scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)
     : route.scrollLeft / Math.max(1, route.scrollWidth - route.clientWidth);
-  document.documentElement.style.setProperty('--progress', Math.max(0, Math.min(1, progress)));
-  document.documentElement.style.setProperty('--star-x', reducedMotion.matches ? '0px' : `${-progress * 180}px`);
+  progressBar.style.setProperty('--progress', Math.max(0, Math.min(1, progress)));
   document.querySelector('#station-label').textContent = stations[active].querySelector('.eyebrow').textContent;
   links.forEach((link, index) => index === active ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
   previous.disabled = stationInDirection(-1) < 0;
@@ -151,13 +152,13 @@ function bounds() {
 function renderShip() {
   if (mobile.matches) return;
   const rect = route.getBoundingClientRect();
-  document.documentElement.style.setProperty('--ship-x', `${position.x - route.scrollLeft}px`);
-  document.documentElement.style.setProperty('--ship-y', `${rect.top + position.y}px`);
-  document.documentElement.style.setProperty('--ship-angle', `${heading}rad`);
-  if (destination) {
-    waypoint.style.left = `${destination.x - route.scrollLeft}px`;
-    waypoint.style.top = `${rect.top + destination.y}px`;
-  }
+  shipScreen.x = position.x - route.scrollLeft;
+  shipScreen.y = rect.top + position.y;
+  // The wrapper is moved by a composited transform; no layout or repaint.
+  shipStyle.setProperty('--ship-x', `${shipScreen.x}px`);
+  shipStyle.setProperty('--ship-y', `${shipScreen.y}px`);
+  shipStyle.setProperty('--ship-angle', `${heading}rad`);
+  if (destination) waypoint.style.translate = `${destination.x - route.scrollLeft}px ${rect.top + destination.y}px`;
 }
 
 function stopFlight() {
@@ -238,7 +239,7 @@ function fly(time) {
         heading = next.heading;
         position.x = Math.max(70, Math.min(route.scrollWidth - 70, next.x));
         position.y = Math.max(limit.top, Math.min(limit.bottom, next.y));
-        document.documentElement.style.setProperty('--flight-thrust', .7);
+        shipStyle.setProperty('--flight-thrust', .7);
         document.body.classList.add('engines-on');
         renderShip();
         flightFrame = requestAnimationFrame(fly);
@@ -259,7 +260,7 @@ function fly(time) {
       heading += Math.max(-4 * dt, Math.min(4 * dt, turn));
     }
     const gap = Math.hypot(target.x - position.x, target.y - position.y);
-    document.documentElement.style.setProperty('--flight-thrust', Math.min(1, gap / 80) * (speed >= before ? 1 : .35));
+    shipStyle.setProperty('--flight-thrust', Math.min(1, gap / 80) * (speed >= before ? 1 : .35));
     document.body.classList.toggle('engines-on', gap > 1);
     renderShip();
     if (gap < .5 && speed < 2) {
@@ -295,7 +296,7 @@ function fly(time) {
       speed = 0;
       path = destination = null;
       waypoint.hidden = true;
-      document.documentElement.style.setProperty('--flight-thrust', 0);
+      shipStyle.setProperty('--flight-thrust', 0);
       document.body.classList.remove('engines-on');
       renderShip();
       flightFrame = requestAnimationFrame(fly);
@@ -324,7 +325,7 @@ function fly(time) {
   const accelerating = desiredSpeed > previousSpeed + 1;
   const thrust = steeringPointer !== null || accelerating ? 1
     : Math.max(0, Math.min(1, (arrivalSpeed / cruiseSpeed - .8) / .2));
-  document.documentElement.style.setProperty('--flight-thrust', thrust);
+  shipStyle.setProperty('--flight-thrust', thrust);
   travelled = Math.min(path.length, travelled + (previousSpeed + speed) * .5 * dt);
   if (steeringPointer === null && path.length - travelled < .5 && speed < 20) {
     travelled = path.length;
@@ -356,7 +357,7 @@ function navigateToPoint(x, y) {
   travelled = 0;
   destination = target;
   waypoint.hidden = !autopilot;
-  document.documentElement.style.setProperty('--flight-thrust', 1);
+  shipStyle.setProperty('--flight-thrust', 1);
   document.body.classList.add('engines-on');
   renderShip();
   if (!flightFrame) {

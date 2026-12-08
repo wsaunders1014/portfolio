@@ -1,4 +1,5 @@
 import { starPassProfile } from './star-pass.js';
+import { shipScreen } from './ship-state.js';
 import { menuFlightActive, menuFlightTrailStrength, menuFlightDirection, menuFlightCruising } from './menu-flight.js';
 // The dense, distant layer is painted once; nearby stars animate separately.
 const distantCanvas = document.createElement('canvas');
@@ -50,10 +51,9 @@ let warp = 0;
 let passage = { x: 0, y: 0 };
 const wrap = (value, range) => ((value % range) + range) % range;
 function worldPosition() {
-  const style = document.documentElement.style;
   return mobile.matches
     ? { x: 0, y: window.scrollY }
-    : { x: route.scrollLeft + (parseFloat(style.getPropertyValue('--ship-x')) || innerWidth / 2), y: parseFloat(style.getPropertyValue('--ship-y')) || innerHeight / 2 };
+    : { x: route.scrollLeft + shipScreen.x, y: shipScreen.y };
 }
 function resize() {
   glowCache.clear();
@@ -132,9 +132,8 @@ function paint(dt) {
   const direction = mobile.matches
     ? (speed > 0 ? { x: velocity.x / speed, y: velocity.y / speed } : { x: 0, y: 1 })
     : { x: menuFlightActive ? menuFlightDirection : Math.sign(velocity.x) || 1, y: 0 };
-  const style = document.documentElement.style;
-  const shipX = mobile.matches ? width - 30 : parseFloat(style.getPropertyValue('--ship-x')) || width / 2;
-  const shipY = mobile.matches ? height * .45 : parseFloat(style.getPropertyValue('--ship-y')) || height / 2;
+  const shipX = mobile.matches ? width - 30 : shipScreen.x;
+  const shipY = mobile.matches ? height * .45 : shipScreen.y;
   const extent = Math.max(1, Math.abs(direction.x) * width * .6 + Math.abs(direction.y) * height * .6);
   for (const star of stars) {
     const travelDepth = star.depth === 0 ? 0 : .4 + star.depth * 3;

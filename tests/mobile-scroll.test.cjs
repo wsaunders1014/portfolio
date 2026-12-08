@@ -13,7 +13,7 @@ function setup() {
   const context = vm.createContext({ window, performance: { now: () => now },
     matchMedia: query => ({ matches: query.includes('max-width') }),
     document: { body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } },
-      documentElement: { style: { setProperty: (key, value) => { styles[key] = value; } } }, addEventListener() {} },
+      querySelector: () => ({ style: { setProperty: (key, value) => { styles[key] = value; } } }), addEventListener() {} },
     setTimeout(fn) { pending = fn; return 1; }, clearTimeout() { pending = null; } });
   vm.runInContext(fs.readFileSync('src/js/mobile-scroll.js', 'utf8').replaceAll('export ', '') + '\nenableScrollEngines(() => true);', context);
   const touch = y => ({ touches: [{ identifier: 7, clientY: y }], target: { closest: () => null } });

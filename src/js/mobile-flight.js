@@ -1,6 +1,7 @@
 import { selectSectionDestination, cancelSectionNavigation } from './section-navigation.js';
 import { beginMenuFlight, endMenuFlight, menuFlightActive, menuFlightSpeedScale, updateMenuFlightApproach } from './menu-flight.js';
 import { enableScrollEngines, updateMobileDrift, resetMobileDrift } from './mobile-scroll.js';
+import { shipStyle } from './ship-state.js';
 // Vertical flight controls supplement native scrolling on small screens.
 const mobile = matchMedia('(max-width: 800px)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,7 +68,7 @@ function animate(time) {
     return;
   }
   window.scrollTo({ top: y, behavior: 'instant' });
-  document.documentElement.style.setProperty('--mobile-heading', `${velocity < 0 ? -Math.PI / 2 : Math.PI / 2}rad`);
+  shipStyle.setProperty('--mobile-heading', `${velocity < 0 ? -Math.PI / 2 : Math.PI / 2}rad`);
   document.body.classList.toggle('engines-on', Boolean(held || target !== null));
   if ((!held && target === null && Math.abs(velocity) < 1) || (y === 0 && velocity < 0) || (y === maximum() && velocity > 0)) { stop(); return; }
   frame = requestAnimationFrame(animate);

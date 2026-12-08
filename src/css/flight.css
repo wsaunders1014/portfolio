@@ -1,4 +1,4 @@
-:root { color-scheme: dark; --ink: #e9eef5; --muted: #9caec3; --accent: #aaf4dc; --progress: 0; --star-x: 0px; }
+:root { color-scheme: dark; --ink: #e9eef5; --muted: #9caec3; --accent: #aaf4dc; --progress: 0; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; color: var(--ink); background: #08090b; font: 16px/1.65 system-ui, sans-serif; isolation: isolate; }
@@ -48,7 +48,8 @@ details p { margin: 14px 0 0; }
 .beacon::before, .orbit::before { content: ''; position: absolute; inset: -22px; border: 1px dashed #294052; border-radius: 50%; }
 .beacon span { font: 11px ui-monospace, monospace; color: var(--accent); }
 .orbit { border-radius: 25%; transform: rotate(30deg); width: min(20vw, 270px); }
-.ship-companion { position: fixed; top: var(--ship-y, 50%); left: var(--ship-x, 50%); transform: translate(-50%, -50%); z-index: 3; }
+/* Moved by transform on its own GPU layer; --ship-x/--ship-y are set on this element by flight.js. */
+.ship-companion { position: fixed; top: 0; left: 0; transform: translate3d(var(--ship-x, 50vw), var(--ship-y, 50vh), 0) translate(-50%, -50%); will-change: transform; z-index: 3; }
 /* An open transmission is read above the content it would otherwise sit behind. */
 .ship-companion:has(#transmission:not([hidden])) { z-index: 6; }
 .ship { position: relative; border: 0; padding: 0; background: transparent; transform: rotate(var(--ship-angle, 0rad)); }
@@ -75,7 +76,7 @@ details p { margin: 14px 0 0; }
   .flight-ready .route { overflow-x: hidden; scroll-snap-type: none; scroll-behavior: auto; cursor: crosshair; touch-action: none; }
   .station-card { cursor: crosshair; }
 }
-.flight-waypoint { position: fixed; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+.flight-waypoint { position: fixed; top: 0; left: 0; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
 .flight-waypoint::before, .flight-waypoint::after { content: ''; position: absolute; background: var(--accent); }
 .flight-waypoint::before { width: 1px; height: 36px; top: -6px; left: 12px; }
 .flight-waypoint::after { width: 36px; height: 1px; top: 12px; left: -6px; }

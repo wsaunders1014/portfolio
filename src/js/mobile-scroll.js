@@ -1,13 +1,15 @@
 let nextDrift = 0;
+// Ship variables stay on the ship's wrapper, not :root (see ship-state.js).
+const shipStyle = () => document.querySelector('.ship-companion').style;
 export function updateMobileDrift() {
   const now = performance.now();
   if (now < nextDrift || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   nextDrift = now + 350 + Math.random() * 300;
-  document.documentElement.style.setProperty('--mobile-drift', `${(Math.random() * 5 - 2.5).toFixed(2)}px`);
+  shipStyle().setProperty('--mobile-drift', `${(Math.random() * 5 - 2.5).toFixed(2)}px`);
 }
 export function resetMobileDrift() {
   nextDrift = 0;
-  document.documentElement.style.setProperty('--mobile-drift', '0px');
+  shipStyle().setProperty('--mobile-drift', '0px');
 }
 
 // Touch starts thrust immediately; scroll events sustain it through swipe momentum.
@@ -42,8 +44,8 @@ export function enableScrollEngines(isAvailable) {
   const ignite = (delta, strength = 1) => {
     updateMobileDrift();
     const visibleStrength = performance.now() < burstUntil ? Math.max(.65, strength) : strength;
-    document.documentElement.style.setProperty('--scroll-thrust', visibleStrength.toFixed(3));
-    document.documentElement.style.setProperty('--mobile-heading', `${delta < 0 ? -Math.PI / 2 : Math.PI / 2}rad`);
+    shipStyle().setProperty('--scroll-thrust', visibleStrength.toFixed(3));
+    shipStyle().setProperty('--mobile-heading', `${delta < 0 ? -Math.PI / 2 : Math.PI / 2}rad`);
     document.body.classList.add('scroll-engines-on');
     active = true;
     settle();
