@@ -1,7 +1,7 @@
 import { beginMenuFlight, endMenuFlight, menuFlightActive, menuFlightDirection, menuFlightSpeedScale, updateMenuFlightDeparture, updateMenuFlightApproach } from './menu-flight.js';
 import { enableScrollEngines } from './mobile-scroll.js';
 import { createFlightPath, sampleFlightPath } from './flight-path.js';
-import { enableDesktopWheel } from './desktop-wheel.js';
+import { watchDesktopScroll } from './desktop-scroll.js';
 import { chaseWheelTarget, followCenteredShip, targetBehind, wheelTurnSide, stepWheelTurn } from './wheel-chase.js';
 import { updateSectionHash, restoreSectionFromHash, selectSectionDestination, cancelSectionNavigation } from './section-navigation.js';
 import { heldRestPoint } from './held-flight.js';
@@ -182,6 +182,7 @@ function stopFlight() {
 
 function alignShipToCamera() {
   if (mobile.matches) return;
+  camera.syncCamera();
   position.x = route.scrollLeft + innerWidth / 2;
   const limit = bounds();
   position.y = Math.max(limit.top, Math.min(limit.bottom, position.y));
@@ -194,8 +195,8 @@ function syncShipToCamera() {
 }
 
 function followShip(previousX) {
-  route.scrollLeft = followCenteredShip(route.scrollLeft, position.x, previousX,
-    innerWidth, route.scrollWidth - route.clientWidth);
+  camera.moveCamera(followCenteredShip(route.scrollLeft, position.x, previousX,
+    innerWidth, route.scrollWidth - route.clientWidth));
 }
 
 function leaveWheelCatchup() {
@@ -494,10 +495,13 @@ window.addEventListener('load', () => {
   syncShipToCamera();
 });
 if (!mobile.matches) renderShip();
-enableDesktopWheel(route, {
+// The browser scrolls the route natively; the ship then catches up.
+const camera = watchDesktopScroll(route, {
   isDesktop: () => !mobile.matches,
-  onInterrupt: () => { if (!wheelCatchup) stopFlight(); },
-  onNavigate: beginWheelCatchup
+  onUserScroll() {
+    if (!wheelCatchup) stopFlight();
+    beginWheelCatchup();
+  }
 });
 
 const ship = document.querySelector('.ship');

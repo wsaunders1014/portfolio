@@ -73,7 +73,10 @@ details p { margin: 14px 0 0; }
 @media (min-width: 801px) {
   /* Desktop flight owns drag gestures, including DevTools-emulated touch.
      Otherwise the browser starts a native pan and cancels the held pointer. */
-  .flight-ready .route { overflow-x: hidden; scroll-snap-type: none; scroll-behavior: auto; cursor: crosshair; touch-action: none; }
+  /* Wheel and trackpad scrolling stay native (smooth, with momentum); the scrollbar is hidden
+     and swipe-to-go-back is contained. Flight sets scrollLeft directly, so no smooth behavior. */
+  .flight-ready .route { overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; scroll-snap-type: none; scroll-behavior: auto; cursor: crosshair; touch-action: none; }
+  .flight-ready .route::-webkit-scrollbar { display: none; }
   .station-card { cursor: crosshair; }
 }
 .flight-waypoint { position: fixed; top: 0; left: 0; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
