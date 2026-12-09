@@ -824,7 +824,6 @@ function loadHome(){
 
 function loadFilmPage(film,page,stat){
 	clearInterval(autoTO);
-	clearInterval(animateX);
 	console.log('Load Page ',film,page);
 	//already and active page
 	if($('.active-page').length != 0){
@@ -871,141 +870,93 @@ var frame = 0;
 var startTime;
 var stopTime;
 var startLeft;
+// Film-strip carousel. Each slide keeps a logical slot (0 is centered, one
+// slot is 101% of the strip). A move tweens every slide by the same number of
+// slots, so the strip glides as one piece; a slide only jumps to the other end
+// while it is off screen, so nothing visibly disappears or pops in.
+var SLOT = 101;
+function stripGeometry(slider){
+	var strip = slider.parent()[0].getBoundingClientRect();
+	var step = strip.width * SLOT / 100;
+	if(!step) return null;
+	// A slide at slot s is visible while any part of it is inside the viewport.
+	return {
+		left: strip.left, step: step,
+		minVisible: -(strip.left + strip.width) / step,
+		maxVisible: (window.innerWidth - strip.left) / step
+	};
+}
+function moveStrip(slider, steps, duration, ease){
+	stopVideo();
+	slider.each(function(){
+		var slides = $(this).children().toArray();
+		if(!slides.length) return;
+		// A short strip cannot fill a wide screen and still keep a slide off
+		// screen to wrap around, so give it a second copy of its slides.
+		if(slides[0]._slot == null && slides.length < 9){
+			var copies = $(this).children().clone();
+			// Start each copy at its own slot, past the originals on the right.
+			copies.each(function(index){
+				this.style.transform = 'translate(' + ((slides.length + index - 2) * SLOT) + '%,0)';
+			});
+			$(this).append(copies);
+			slides = $(this).children().toArray();
+		}
+		var n = slides.length;
+		var geometry = stripGeometry($(this));
+		TweenLite.killTweensOf(slides);
+		slides.forEach(function(slide, index){
+			if(slide._slot == null){
+				slide._slot = index - 2;
+				TweenLite.set(slide, {x: (slide._slot * SLOT) + '%'});
+			}
+			var target = slide._slot - steps;
+			if(geometry){
+				// Re-wrap an off-screen slide to whichever end brings its target
+				// nearest the center, provided that end is off screen too.
+				var visual = (slide.getBoundingClientRect().left - geometry.left) / geometry.step;
+				var offscreen = function(s){ return s <= geometry.minVisible || s >= geometry.maxVisible; };
+				if(offscreen(visual)){
+					[-n, n].forEach(function(shift){
+						if(offscreen(visual + shift) && Math.abs(target + shift) < Math.abs(target)){
+							target += shift;
+							visual += shift;
+							TweenLite.set(slide, {x: (visual * SLOT) + '%'});
+						}
+					});
+				}
+			}else{
+				// Hidden strip: place each slide at its nearest-centered position.
+				target = ((target % n) + n + 2) % n - 2;
+			}
+			slide._slot = target;
+			if(duration > 0) TweenLite.to(slide, duration, {x: (target * SLOT) + '%', ease: ease || 'Quad.easeOut'});
+			else TweenLite.set(slide, {x: (target * SLOT) + '%'});
+		});
+	});
+}
 function animateLeft(time,elem,speed,ease){
-	clearTimeout(animateTO);
-	//var once = 0;
-	//console.log('test')
-	stopVideo();
-	if(!ease)
-		ease = 'Quad.easeOut';
-	var max = elem.children().length;
-	
-	 elem.children().each(function(index){
-	 	if(index>0 && index<3){
-			TweenLite.to(this,speed/1000,{x:(index-3)+'01%', ease:ease});
-	 	}
-		else if(index == 3)
-			TweenLite.to(this,speed/1000,{x:(index-3)+'00%', ease:ease});
-		else if(index > 3)
-			TweenLite.to(this,speed/1000,{x:(index-3)+'01%', ease:ease});
-	 })
-	TweenLite.set( elem.children().first(),{x:(max-3)+'01%', ease:ease});
-	var detach = elem.children().first().detach();
- 	elem.append(detach)
+	moveStrip(elem, 1, speed / 1000, ease);
 }
-
 function animateRight(elem,speed,ease){
-	// clearTimeout(animateTO);
-	stopVideo();
-	 var max = elem.children().length;
-	if(!ease)
-		ease = 'Quad.easeOut';
-
-	elem.children().each(function(index){
-	 	if(index > 2 && index < max-1)
-	 		TweenLite.to(this,speed/1000,{x:(index-1)+'01%', ease:ease});
-	 	if(index==2)
-	 		TweenLite.to(this,speed/1000,{x:(index-1)+'01%', ease:ease});
-	 	if(index==1)
-	 		TweenLite.to(this,speed/1000,{x:(index-1)+'00%', ease:ease});
-	 	if(index==0)
-	 		TweenLite.to(this,speed/1000,{x:(index-1)+'01%', ease:ease});
-
-	})
-	TweenLite.set( elem.children().last(),{x:'-201%'});
-	var detach = elem.children().last().detach();
- 	elem.prepend(detach);
+	moveStrip(elem, -1, speed / 1000, ease);
 }
+// Glide straight to a page's hero image by the shorter way around.
 function animateTo(to,speed){
 	clearInterval(autoTO);
-	clearInterval(animateX);
-
-	// A zero-duration selection should jump directly to its hero image.
-	// Rotating the children preserves the carousel's center at index two.
-	if(speed === 0){
-		var slider = $('#'+loaded+'-page').find('.slider');
-		var children = slider.children();
-		var targetIndex = children.filter('.'+to+'-hero').index();
-		if(targetIndex < 0) return;
-		stopVideo();
-		TweenLite.killTweensOf(children.toArray());
-		var offset = (targetIndex - 2 + children.length) % children.length;
-		slider.append(children.slice(0, offset));
-		slider.children().each(function(index){
-			var position = index - 2;
-			TweenLite.set(this, {x: position === 0 ? '0%' : (position * 100 + Math.sign(position))+'%'});
-		});
-		return;
-	}
-	
-	var detach;
-	
-	console.log(to);
-
-	var index = $('#'+loaded+'-page').find('.slider').find('.'+to+'-hero').index();
-	//console.log('index:'+index);
-	var imgs = $('#'+loaded+'-page').find('.slider').children();
-	var max = imgs.length;
-//	console.log('total images',max)
-		//THIS WORKS BUT IS JANKY
-	var x = 0;
-	var y = imgs.length-index;
-	var half = Math.floor((imgs.length) /2)+2;
-	//console.log('half: ',half);
-	 if(index >= half){
-	 	var distance = max - index;
-	 }else{
-		var distance = index - 2;
-	}
-//	console.log('distance',distance);
-	//2 - 3 = -1
-	//
-	if(distance < 0 ){
-		animateRightXTimes($('#'+loaded+'-page').find('.slider'),Math.abs(distance),speed)
-	}else if( index >= half){
-		animateRightXTimes($('#'+loaded+'-page').find('.slider'),Math.abs(distance+2),speed)
-	}else{
-		animateLeftXTimes($('#'+loaded+'-page').find('.slider'),distance,speed)
-	}
-	// if(Math.abs(distance) < Math.floor((imgs.length-1) /2) ){
-	// 	animateRightXTimes($('#'+loaded+'-page').find('.slider'),(imgs.length-index+2),speed)
-	// }else{
-	// 	animateLeftXTimes($('#'+loaded+'-page').find('.slider'),index-2,speed)
-	
-	// }
+	var slider = $('#'+loaded+'-page').find('.slider');
+	var steps = null;
+	// A short strip holds two copies of each slide: use the nearer one.
+	slider.find('.'+to+'-hero').each(function(){
+		var n = $(this).parent().children().length;
+		var slot = this._slot == null ? $(this).index() - 2 : this._slot;
+		var distance = ((slot % n) + n) % n;
+		if(distance > n / 2) distance -= n;
+		if(steps === null || Math.abs(distance) < Math.abs(steps)) steps = distance;
+	});
+	if(!steps) return;
+	moveStrip(slider, steps, speed ? Math.min(1.4, .45 + Math.abs(steps) * .12) : 0, 'Power2.easeInOut');
 }
-var animateX;
-function animateLeftXTimes(elem,iterations,speed){
-	clearInterval(animateX);
-	//console.log('animateLeftXTimes',iterations)
-	var x = 0;
-	animateX = setInterval(function(){
-		//console.log(x);
-		
-		if(x < Math.abs(iterations)){
-			animateLeft(Date.now(),elem,speed,'Linear.easeNone');
-			x++;
-		}else{
-			clearInterval(animateX);
-		}
-	},140)
-}
-function animateRightXTimes(elem,iterations,speed){
-	//console.log('animateRightXTimes',iterations)
-	clearInterval(animateX);
-	var x = 0;
-	animateX = setInterval(function(){
-		//console.log(x);
-		
-		if(x < Math.abs(iterations)){
-			animateRight(elem,speed,'Linear.easeNone');
-			x++;
-		}else{
-			clearInterval(animateX);
-		}
-	},140)
-}
-
 
 var autoTO;
 function load(film,page,stat){
@@ -1020,23 +971,23 @@ function load(film,page,stat){
 	//LAZY LOAD SLIDER IMAGES SINCE THEY ARE SLOWING DOWN LOAD TIME
 	switch(film){
 		case 'bp':
-		$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/bp/crushin.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/bp/BP_IMAGE_21.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/bp/ancestors.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/bp/last-battle.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/bp/back-to-back.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/bp/looking-at-camera.jpg" draggable="false"/><img style="transform:translate(401%,0)" src="./img/bp/new1.jpg" draggable="false"/><img style="transform:translate(501%,0)" class="screenings-hero" src="./img/bp/women-of-wakanda.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/bp/BP_IMAGE_13.jpg" draggable="false"/><img style="transform:translate(701%,0)" class="press-hero" src="./img/bp/challenge.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/bp/BP_IMAGE_14.jpg" draggable="false"/><img style="transform:translate(901%,0)" src="./img/bp/BP_IMAGE_17.jpg" class="score-hero" draggable="false"/><img style="transform:translate(1001%,0)" src="./img/bp/BP_IMAGE_24.jpg" draggable="false"/><img style="transform:translate(1101%,0)" src="./img/bp/BP_IMAGE_19.jpg" class="song-hero" draggable="false"/>');
+		$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" class="videos-hero" src="./img/bp/crushin.jpg" draggable="false"/><img style="transform:translate(-101%,0)" class="accolades-hero" src="./img/bp/BP_IMAGE_21.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/bp/ancestors.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/bp/last-battle.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/bp/back-to-back.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/bp/looking-at-camera.jpg" draggable="false"/><img style="transform:translate(401%,0)" src="./img/bp/new1.jpg" draggable="false"/><img style="transform:translate(501%,0)" class="screenings-hero" src="./img/bp/women-of-wakanda.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/bp/BP_IMAGE_13.jpg" draggable="false"/><img style="transform:translate(701%,0)" class="press-hero" src="./img/bp/challenge.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/bp/BP_IMAGE_14.jpg" draggable="false"/><img style="transform:translate(901%,0)" src="./img/bp/BP_IMAGE_17.jpg" class="score-hero" draggable="false"/><img style="transform:translate(1001%,0)" src="./img/bp/BP_IMAGE_24.jpg" draggable="false"/><img style="transform:translate(1101%,0)" src="./img/bp/BP_IMAGE_19.jpg" class="song-hero" draggable="false"/>');
 			break;
 		case 'incredibles':
-			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/incredibles/slide-12.png" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/incredibles/slide-8.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/incredibles/slide-4.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/incredibles/slide-5.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero"src="./img/incredibles/slide-2.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/incredibles/slide-6.png" draggable="false"/><img style="transform:translate(401%,0)" class="screenings-hero" src="./img/incredibles/slide-1.jpg" draggable="false"/><img style="transform:translate(501%,0)" src="./img/incredibles/slide-11.png" draggable="false"/><img style="transform:translate(601%,0)" class="press-hero" src="./img/incredibles/slide-9.jpg" draggable="false"/><img style="transform:translate(701%,0)" src="./img/incredibles/slide-7.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/incredibles/slide-10.png" class="score-hero" draggable="false"/><img style="transform:translate(901%,0)"  src="./img/incredibles/slide-13.jpg" draggable="false"/>');
+			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" class="accolades-hero" src="./img/incredibles/slide-12.png" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/incredibles/slide-8.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/incredibles/slide-4.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/incredibles/slide-5.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero"src="./img/incredibles/slide-2.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/incredibles/slide-6.png" draggable="false"/><img style="transform:translate(401%,0)" class="screenings-hero" src="./img/incredibles/slide-1.jpg" draggable="false"/><img style="transform:translate(501%,0)" src="./img/incredibles/slide-11.png" draggable="false"/><img style="transform:translate(601%,0)" class="press-hero" src="./img/incredibles/slide-9.jpg" draggable="false"/><img style="transform:translate(701%,0)" src="./img/incredibles/slide-7.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/incredibles/slide-10.png" class="score-hero" draggable="false"/><img style="transform:translate(901%,0)"  src="./img/incredibles/slide-13.jpg" draggable="false"/>');
 
 			break;
 		case 'mp':
-			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/mp/slide-1.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/mp/slide-2.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/mp/slide-7.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/mp/slide-6.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/mp/slide-10.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/mp/slide-3.jpg" draggable="false"/><img style="transform:translate(401%,0)"  class="screenings-hero" src="./img/mp/slide-9.jpg" draggable="false"/><img style="transform:translate(501%,0)" src="./img/mp/slide-5.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/mp/slide-12.jpg" draggable="false"/><img style="transform:translate(701%,0)" src="./img/mp/slide-15.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/mp/slide-16.jpg" draggable="false"/><img style="transform:translate(901%,0)" src="./img/mp/slide-17.jpg" draggable="false"/><img style="transform:translate(1001%,0)" src="./img/mp/slide-18.jpg" draggable="false"/><img style="transform:translate(1101%,0)" src="./img/mp/slide-19.jpg" draggable="false"/><img style="transform:translate(1201%,0)" src="./img/mp/slide-20.jpg" draggable="false"/>');
+			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/mp/slide-1.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/mp/slide-2.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/mp/slide-7.jpg" draggable="false"/><img style="transform:translate(101%,0)" src="./img/mp/slide-6.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/mp/slide-10.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/mp/slide-3.jpg" draggable="false"/><img style="transform:translate(401%,0)"  class="screenings-hero" src="./img/mp/slide-9.jpg" draggable="false"/><img style="transform:translate(501%,0)" class="score-hero" src="./img/mp/slide-5.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/mp/slide-12.jpg" draggable="false"/><img style="transform:translate(701%,0)" class="songs-hero" src="./img/mp/slide-15.jpg" draggable="false"/><img style="transform:translate(801%,0)" src="./img/mp/slide-16.jpg" draggable="false"/><img style="transform:translate(901%,0)" class="videos-hero" src="./img/mp/slide-17.jpg" draggable="false"/><img style="transform:translate(1001%,0)" src="./img/mp/slide-18.jpg" draggable="false"/><img style="transform:translate(1101%,0)" class="accolades-hero" src="./img/mp/slide-19.jpg" draggable="false"/><img style="transform:translate(1201%,0)" src="./img/mp/slide-20.jpg" draggable="false"/>');
 			break;
 		case 'avengers':
-			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/avengers/slide-11.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/avengers/slide-3.jpg" draggable="false"/><img style="transform:translate(0%,0)" src="./img/avengers/slide-2.jpg" class="consider-hero" draggable="false"/><img style="transform:translate(101%,0)" src="./img/avengers/slide-4.jpg" draggable="false"/><img style="transform:translate(201%,0)" src="./img/avengers/slide-1.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/avengers/slide-10.jpg" draggable="false"/><img style="transform:translate(401%,0)" src="./img/avengers/slide-5.jpg" class="synopsis-hero" draggable="false"/><img style="transform:translate(501%,0)" src="./img/avengers/slide-6.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/avengers/slide-7.jpg" draggable="false"/><img style="transform:translate(701%,0)" src="./img/avengers/slide-8.jpg"  class="screenings-hero"  draggable="false"/><img style="transform:translate(801%,0)" src="./img/avengers/slide-9.jpg" draggable="false"/>');
+			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" class="accolades-hero" src="./img/avengers/slide-11.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/avengers/slide-3.jpg" draggable="false"/><img style="transform:translate(0%,0)" src="./img/avengers/slide-2.jpg" class="consider-hero" draggable="false"/><img style="transform:translate(101%,0)" src="./img/avengers/slide-4.jpg" draggable="false"/><img style="transform:translate(201%,0)" src="./img/avengers/slide-1.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/avengers/slide-10.jpg" draggable="false"/><img style="transform:translate(401%,0)" src="./img/avengers/slide-5.jpg" class="synopsis-hero" draggable="false"/><img style="transform:translate(501%,0)" src="./img/avengers/slide-6.jpg" draggable="false"/><img style="transform:translate(601%,0)" src="./img/avengers/slide-7.jpg" draggable="false"/><img style="transform:translate(701%,0)" src="./img/avengers/slide-8.jpg"  class="screenings-hero"  draggable="false"/><img style="transform:translate(801%,0)" class="press-hero" src="./img/avengers/slide-9.jpg" draggable="false"/>');
 			break;
 		case 'bao':
 			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" src="./img/bao/slide-6.jpg" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/bao/slide-1.jpg" draggable="false"/><div style="transform:translate(0%,0)" class=" video consider-hero"><video poster="./img/bao/bao-poster.jpg" controls><source src="./img/bao/bao-clip.mp4" type="video/mp4"></video><img src="./img/bao/bao-poster.jpg"><div class="video-play-btn"></div></div><img style="transform:translate(101%,0)" src="./img/bao/slide-3.jpg" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/bao/slide-5.jpg" draggable="false"/><img style="transform:translate(301%,0)" src="./img/bao/slide-3.jpg" draggable="false"/><img style="transform:translate(401%,0)" class="press-hero" src="./img/bao/slide-4.jpg" draggable="false"/>')
 			break;
 		case 'ralph':
-			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" class="screenings-hero" src="./img/ralph/slide-4.png" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/ralph/slide-1.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/ralph/slide-2.png" draggable="false"/><img style="transform:translate(101%,0)" src="./img/ralph/slide-6.png" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/ralph/slide-5.png" draggable="false"/><img style="transform:translate(301%,0)" src="./img/ralph/slide-7.jpg" draggable="false"/><img style="transform:translate(401%,0)" class="score-hero" src="./img/ralph/slide-8.png" draggable="false"/><img style="transform:translate(501%,0)" class="songs-hero" src="./img/ralph/slide-9.png" draggable="false"/><img style="transform:translate(601%,0)" class="accolades-hero" src="./img/ralph/slide-10.png" draggable="false"/>');
+			$('#'+film+'-page').find('.film-strip .slider').html('<img style="transform:translate(-201%,0)" class="screenings-hero" src="./img/ralph/slide-4.png" draggable="false"/><img style="transform:translate(-101%,0)" src="./img/ralph/slide-1.jpg" draggable="false"/><img style="transform:translate(0%,0)" class="consider-hero" src="./img/ralph/slide-2.png" draggable="false"/><img style="transform:translate(101%,0)" src="./img/ralph/slide-6.png" draggable="false"/><img style="transform:translate(201%,0)" class="synopsis-hero" src="./img/ralph/slide-5.png" draggable="false"/><img style="transform:translate(301%,0)" src="./img/ralph/slide-7.jpg" draggable="false"/><img style="transform:translate(401%,0)" class="score-hero" src="./img/ralph/slide-8.png" draggable="false"/><img style="transform:translate(501%,0)" class="song-hero" src="./img/ralph/slide-9.png" draggable="false"/><img style="transform:translate(601%,0)" class="accolades-hero" src="./img/ralph/slide-10.png" draggable="false"/>');
 			break;
 		default:
 		break;
