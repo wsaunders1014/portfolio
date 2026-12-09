@@ -27,7 +27,7 @@ def main():
             files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
             paths[name] = path
     source = {p.relative_to(root / 'src').as_posix() for p in (root / 'src').rglob('*') if p.is_file() and p.name != '.DS_Store'}
-    assert set(files) == source | {'lab/app.js'}, 'Build contains missing or unexpected files'
+    assert set(files) == source | {'lab/app.js', 'js/app.js'}, 'Build contains missing or unexpected files'
     ssh = ['ssh', '-i', os.environ['PORTFOLIO_SSH_KEY'], '-o', 'IdentitiesOnly=yes',
            '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=20',
            '-o', 'UserKnownHostsFile=' + str(root / 'config/deploy/known_hosts'), 'bitnami@23.21.42.189']
@@ -66,7 +66,7 @@ def main():
                 failures.append('{} -> {}'.format(base + url, error))
 
         checks = {'': 'index.html', 'css/flight.css': 'css/flight.css', 'js/flight.js': 'js/flight.js',
-                  'js/starfield.js': 'js/starfield.js', 'lab/': 'lab/index.html', 'lab/app.js': 'lab/app.js',
+                  'js/starfield.js': 'js/starfield.js', 'js/app.js': 'js/app.js', 'lab/': 'lab/index.html', 'lab/app.js': 'lab/app.js',
                   'robots.txt': 'robots.txt', 'projects/dwa/': 'projects/dwa/index.html',
                   'media/Will-Saunders-FrontEnd-Engineer-Resume.pdf': 'media/Will-Saunders-FrontEnd-Engineer-Resume.pdf'}
 
