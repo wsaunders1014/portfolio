@@ -78,6 +78,9 @@ details p { margin: 14px 0 0; }
   .flight-ready .route { overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; scroll-snap-type: none; scroll-behavior: auto; cursor: crosshair; touch-action: none; }
   .flight-ready .route::-webkit-scrollbar { display: none; }
   .flight-ready .route.swipe-flight { overflow-x: hidden; }
+  /* Hide the scrollbar from the first paint, not when flight starts: otherwise
+     the route grows by the scrollbar's height and every station shifts. */
+  @media (scripting: enabled) { .route { scrollbar-width: none; } .route::-webkit-scrollbar { display: none; } }
   .station-card { cursor: crosshair; }
 }
 .flight-waypoint { position: fixed; top: 0; left: 0; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
@@ -93,6 +96,9 @@ details p { margin: 14px 0 0; }
 .progress span { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--progress)); }
 .route-buttons { display: flex; gap: 8px; }
 .route-buttons[hidden] { display: none; }
+/* Flight unhides the buttons once it starts; keep their space from the first
+   paint so the controls beside them do not jump. */
+@media (scripting: enabled) { .route-buttons[hidden] { display: flex; visibility: hidden; } }
 .route-buttons button { background: transparent; border: 1px solid #335165; border-radius: 50%; width: 40px; height: 40px; }
 button:disabled { opacity: .3; cursor: default; }
 :is(.route-buttons, .mobile-flight-dock) button:disabled { color: #879099; border-color: #48515a; background: #18212a; opacity: .45; cursor: not-allowed; }

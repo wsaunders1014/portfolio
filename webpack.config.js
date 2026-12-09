@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const CopyPlugin = require('copy-webpack-plugin');
 const { bundleLab } = require('./scripts/build-lab.cjs');
 const { minifyAsset } = require('./scripts/minify-assets.cjs');
+const site = require('./scripts/bundle-site.cjs');
 
 module.exports = (_env, argv) => {
   const development = argv.mode === 'development';
@@ -39,6 +40,10 @@ module.exports = (_env, argv) => {
             const result = bundleLab(development);
             compilation.emitAsset('lab/app.js', new compiler.webpack.sources.RawSource(Buffer.from(result.outputFiles[0].contents)));
             for (const input of Object.keys(result.metafile.inputs)) compilation.fileDependencies.add(path.resolve(__dirname, input));
+            if (!development) {
+              const scripts = site.siteScripts(page => fs.readFileSync(path.join(source, page), 'utf8'));
+              compilation.emitAsset(site.bundlePath, new compiler.webpack.sources.RawSource(site.bundleSite(source, scripts)));
+            }
           });
         });
       } },
@@ -52,6 +57,9 @@ module.exports = (_env, argv) => {
               transformer: (content, resourcePath) => {
                 if (!development && ['.htaccess', 'robots.txt'].some(name => resourcePath === path.join(source, name))) {
                   return fs.readFileSync(path.join(__dirname, 'config/production', path.basename(resourcePath)));
+                }
+                if (!development && site.pages.some(page => resourcePath === path.join(source, page))) {
+                  return site.bundlePage(content.toString());
                 }
                 if (!development || resourcePath !== path.join(source, 'index.html')) {
                   return development ? content : minifyAsset(content, resourcePath);

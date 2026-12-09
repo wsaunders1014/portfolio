@@ -1,4 +1,9 @@
 DirectoryIndex index.html index.php
 <IfModule mod_headers.c>
   Header set Cache-Control "no-cache"
+  # Pages, scripts and styles keep their names when they change, so browsers
+  # revalidate them. Images and media rarely change: reuse them for a week.
+  <FilesMatch "\.(?i:webp|jpe?g|png|gif|svg|avif|ico|mp4|webm|mp3|woff2?)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
 </IfModule>
