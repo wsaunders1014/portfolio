@@ -152,8 +152,8 @@ $(document).ready(function(){
 			quizCloseAnswers();
 			//enablePlayBtn();
 		}
-		currentCat = null;
 		$('#'+currentCat).addClass('stopAnimation');
+		currentCat = null;
 	});
 
 	$('#games-list').on(isTouch,'.view-btn',function(){
@@ -622,13 +622,13 @@ function quizCloseAnswers(){
 	}});
 	if(currentCat=='stuff'){
 		if(chosenStuff.length !=0){
+			$('#stuff').addClass('stopAnimation');
 			$('#'+currentCat+' .image').addClass('active').html('<img class="centered" src="img/stuff/'+chosenStuff[0]+'.png"/>');
 			for(i=1;i<chosenStuff.length;i++){
 				$('#'+currentCat+' .image').append('<img src="img/stuff/'+chosenStuff[i]+'.png"/>');
 			}
 			if(chosenStuff.length>1){
 				currentImg =-1;
-				$('#stuff').addClass('stopAnimation');
 				rotateImages();
 			}
 			//$('.play-btn').addClass('active');

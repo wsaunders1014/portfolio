@@ -1653,6 +1653,9 @@ body {
 #main #content #quiz {
   position: absolute;
   width: 40%;
+  /* On very wide, short windows keep the 2.035:1 scene proportions from setSize(). */
+  max-width: calc((100vh - 28px) * 0.814);
+  font-size: min(1em, calc((100vh - 28px) * 0.0594));
   top: 10%;
   height: 85%;
   left: 2%;
@@ -2213,6 +2216,7 @@ body {
   background-size: 100% auto;
   position: absolute;
   width: 39%;
+  max-width: calc((100vh - 28px) * 0.794);
   left: 48%;
   top: 68%;
   height: 0;
@@ -2224,6 +2228,7 @@ body {
   background-size: 100% auto;
   position: absolute;
   width: 36%;
+  max-width: calc((100vh - 28px) * 0.733);
   left: 44%;
   top: -1%;
   height: 0;
@@ -3175,6 +3180,8 @@ body {
 }
 #main #left-bar .inside {
   width: 100%;
+  /* The logo and buttons scale with this width; cap it so they fit short windows. */
+  max-width: calc((100vh - 28px) * 0.315);
   height: 100%;
   position: absolute;
   top: 0%;
