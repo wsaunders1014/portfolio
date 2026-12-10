@@ -206,6 +206,26 @@ $(document).ready(function() {
 		dataLayer.push({'retailerName':'Amazon','event':'retailer'});
 	});
 
+	// The archive starts with all 24 moments unlocked, so play the original
+	// video reveal when the visitor scrolls to it instead of on the last code.
+	function prepareVideoReveal(){
+		if(!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		videoMarginTop = $('.video-header').css('margin-top');
+		TweenMax.set($('#container-video'), {left:'-110%'});
+		TweenMax.set([$('#video-grid-all'), $('#ytplayer')], {autoAlpha:0});
+		TweenMax.set($('.video-header'), {marginTop:'0%'});
+		TweenMax.set($('.video-footer'), {marginTop:'-23%'});
+		var observer = new IntersectionObserver(function(entries){
+			if(!entries.some(function(entry){ return entry.isIntersecting; })) return;
+			observer.disconnect();
+			videoUnlocked();
+			// GSAP leaves a pixel margin behind; hand it back to the stylesheet on resize.
+			$(window).one('resize', function(){ $('.video-header').css('margin-top', ''); });
+		}, {threshold:0.4});
+		observer.observe(document.getElementById('video-holder'));
+	}
+	$(window).load(prepareVideoReveal);
+
 }); //End DOCUMENT READY
 //LOAD Animations
 $(window).load(function(){

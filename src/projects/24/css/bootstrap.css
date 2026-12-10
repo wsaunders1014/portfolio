@@ -3213,6 +3213,8 @@ html.android h2.clip {
     box-shadow: -21px 30px 10px -10px rgba(0,0,0,0.7)
 }
 
+/* frame-body.png has the finished picture baked in; cover it so the tiles build on black. */
+#container-video .video-body::before { content: ""; position: absolute; top: 4.1%; left: 1.95%; width: 96.1%; height: 92.2%; background: #000 }
 #container-video .video-body .video-play {
     position: absolute;
     top: 4%;
